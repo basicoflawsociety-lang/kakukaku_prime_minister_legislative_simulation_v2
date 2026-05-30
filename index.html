@@ -362,6 +362,148 @@
             background-image: url('data:image/svg+xml;utf8,<svg width="100" height="173.2" xmlns="http://www.w3.org/2000/svg"><path d="M50 0 L100 28.86 L100 86.6 L50 115.47 L0 86.6 L0 28.86 Z" fill="none" stroke="%23ff8c00" stroke-width="2"/></svg>');
             z-index: 1;
         }
+
+        /* ==========================================
+           RESPONSIVE DESIGN ADDITIONS (MOBILE & PC OPTIMIZATION)
+           ========================================== */
+        @media (max-width: 768px) {
+            body {
+                overflow: auto;
+                height: auto;
+            }
+
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+                padding: 10px;
+            }
+
+            .sys-title {
+                font-size: 1.1rem;
+                letter-spacing: 1px;
+            }
+
+            .sys-status {
+                font-size: 0.8rem;
+            }
+
+            main {
+                flex-direction: column-reverse; /* スマホではメインの条文表示を上に、ログを下に配置 */
+                height: auto;
+                overflow: visible;
+            }
+
+            .log-panel {
+                width: 100%;
+                height: 35vh; /* スマホ画面の下部35%に固定してスクロール */
+                border-right: none;
+                border-top: 1px solid var(--magi-green);
+                padding: 15px;
+            }
+
+            .viewer-panel {
+                width: 100%;
+                height: 55vh; /* スマホ画面の上部55%に割り当て */
+                padding: 15px;
+            }
+
+            .bill-display {
+                width: 100%;
+                min-height: 85%;
+                padding: 15px;
+            }
+
+            .bill-id {
+                font-size: 1.1rem;
+            }
+
+            .bill-status-badge {
+                font-size: 0.8rem;
+                padding: 3px 6px;
+            }
+
+            .bill-content {
+                font-size: 1rem;
+                line-height: 1.4;
+            }
+
+            .bill-content-new {
+                font-size: 1rem;
+                line-height: 1.4;
+                margin-top: 10px;
+                padding-top: 10px;
+            }
+
+            .stamp {
+                font-size: 3rem;
+                border-width: 3px;
+                padding: 5px 10px;
+            }
+
+            .final-scene {
+                padding: 15px;
+                overflow-y: auto;
+                justify-content: flex-start;
+            }
+
+            .final-title {
+                font-size: 2.2rem;
+                letter-spacing: 4px;
+                margin-bottom: 15px;
+                margin-top: 20px;
+            }
+
+            .final-subtitle {
+                font-size: 1.1rem;
+                margin-bottom: 20px;
+                text-align: center;
+            }
+
+            .final-doc {
+                width: 100%;
+                padding: 20px 15px;
+                max-height: none;
+                flex: none;
+                margin-bottom: 60px; /* コントロールボタンを避けるスペース */
+            }
+
+            .final-doc h1 {
+                font-size: 1.5rem;
+                margin-bottom: 20px;
+            }
+
+            .controls {
+                bottom: 15px;
+                right: 15px;
+                width: calc(100% - 30px);
+                display: flex;
+                justify-content: center;
+            }
+
+            button {
+                width: 100%;
+                text-align: center;
+                padding: 12px;
+                font-size: 0.9rem;
+                background-color: rgba(5, 5, 5, 0.9);
+            }
+        }
+
+        /* 大画面PC向けの微調整 */
+        @media (min-width: 1400px) {
+            .bill-display {
+                max-width: 800px;
+                min-height: 400px;
+                padding: 40px;
+            }
+            .bill-content, .bill-content-new {
+                font-size: 1.4rem;
+            }
+            .log-entry {
+                font-size: 1rem;
+            }
+        }
     </style>
 </head>
 <body>
