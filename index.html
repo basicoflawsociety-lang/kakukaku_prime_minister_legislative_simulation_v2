@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>かくかく内閣 審議録再生システム</title>
+    <style>
+        :root {
+            --magi-bg: #050505;
+            --magi-green: #00ff00;
+            --magi-green-glow: rgba(0, 255, 0, 0.5);
+            --magi-orange: #ff8c00;
+            --magi-red: #ff0000;
+            --magi-red-glow: rgba(255, 0, 0, 0.5);
+            --magi-blue: #00ffff;
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--magi-bg);
+            color: var(--magi-green);
+            font-family: var(--font-main);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-image: 
+                linear-gradient(rgba(0, 255, 0, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 0, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Header */
+        header {
+            border-bottom: 2px solid var(--magi-orange);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #111;
+            z-index: 10;
+        }
+
+        .sys-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--magi-orange);
+            text-shadow: 0 0 5px var(--magi-orange);
+            letter-spacing: 2px;
+        }
+        
+        .sys-status {
+            font-size: 1rem;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Main Layout */
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Log Panel */
+        .log-panel {
+            width: 40%;
+            border-right: 1px solid var(--magi-green);
+            padding: 20px;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .log-panel h2 {
+            color: var(--magi-blue);
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            border-bottom: 1px solid var(--magi-blue);
+            padding-bottom: 5px;
+        }
+
+        .log-container {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-right: 10px;
+        }
+
+        .log-container::-webkit-scrollbar {
+            width: 5px;
+        }
+        .log-container::-webkit-scrollbar-thumb {
+            background: var(--magi-green);
+        }
+
+        .log-entry {
+            font-size: 0.85rem;
+            opacity: 0;
+            transform: translateX(-20px);
+            transition: all 0.3s ease-out;
+            padding: 5px;
+            border-left: 3px solid transparent;
+        }
+
+        .log-entry.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .log-entry.active {
+            background-color: rgba(0, 255, 0, 0.1);
+            border-left-color: var(--magi-green);
+            text-shadow: 0 0 2px var(--magi-green);
+        }
+
+        .log-time { color: var(--magi-orange); margin-right: 10px; }
+        .log-user { color: var(--magi-blue); margin-right: 10px; }
+        .log-text { color: var(--magi-green); }
+
+        /* Viewer Panel */
+        .viewer-panel {
+            width: 60%;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: radial-gradient(circle, #1a1a1a 0%, #050505 80%);
+        }
+
+        .bill-display {
+            width: 90%;
+            max-width: 600px;
+            min-height: 300px;
+            border: 2px solid var(--magi-orange);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            position: relative;
+            box-shadow: 0 0 15px var(--magi-orange);
+            opacity: 0;
+            transform: scale(0.9);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bill-display.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .bill-header {
+            border-bottom: 1px dashed var(--magi-orange);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .bill-id {
+            font-size: 1.5rem;
+            color: var(--magi-orange);
+            font-weight: bold;
+        }
+
+        .bill-status-badge {
+            padding: 5px 10px;
+            font-weight: bold;
+            border: 1px solid;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+        }
+
+        .bill-content {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            color: #fff;
+            flex: 1;
+            white-space: pre-wrap;
+            position: relative;
+        }
+
+        .bill-content.modified {
+            color: var(--magi-orange);
+            text-decoration: line-through;
+        }
+        
+        .bill-content-new {
+            margin-top: 15px;
+            font-size: 1.2rem;
+            line-height: 1.6;
+            color: var(--magi-green);
+            white-space: pre-wrap;
+            border-top: 1px dashed var(--magi-green);
+            padding-top: 15px;
+            display: none;
+        }
+
+        /* Watermarks / Stamps */
+        .stamp {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-15deg) scale(3);
+            font-size: 5rem;
+            font-weight: 900;
+            opacity: 0;
+            pointer-events: none;
+            letter-spacing: 5px;
+            border: 5px solid;
+            padding: 10px 20px;
+            text-shadow: 0 0 10px;
+            box-shadow: 0 0 20px inset;
+            z-index: 100;
+        }
+
+        .stamp.show-REJECTED {
+            color: var(--magi-red);
+            border-color: var(--magi-red);
+            text-shadow: 0 0 10px var(--magi-red);
+            box-shadow: 0 0 20px var(--magi-red) inset;
+            animation: stamp-anim 1s forwards;
+        }
+
+        .stamp.show-APPROVED {
+            color: var(--magi-blue);
+            border-color: var(--magi-blue);
+            text-shadow: 0 0 10px var(--magi-blue);
+            box-shadow: 0 0 20px var(--magi-blue) inset;
+            animation: stamp-anim 1s forwards;
+        }
+        
+        .stamp.show-MODIFIED {
+            color: var(--magi-orange);
+            border-color: var(--magi-orange);
+            text-shadow: 0 0 10px var(--magi-orange);
+            box-shadow: 0 0 20px var(--magi-orange) inset;
+            animation: stamp-anim 1s forwards;
+        }
+
+        @keyframes stamp-anim {
+            0% { opacity: 0; transform: translate(-50%, -50%) rotate(-15deg) scale(3); }
+            20% { opacity: 0.8; transform: translate(-50%, -50%) rotate(-15deg) scale(1); }
+            80% { opacity: 0.8; transform: translate(-50%, -50%) rotate(-15deg) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) rotate(-15deg) scale(0.9); }
+        }
+
+        /* Final Scene */
+        .final-scene {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--magi-bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 2s ease-in-out;
+            padding: 40px;
+        }
+
+        .final-scene.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .final-title {
+            font-size: 4rem;
+            color: var(--magi-orange);
+            text-shadow: 0 0 20px var(--magi-orange);
+            margin-bottom: 30px;
+            letter-spacing: 10px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            flex-shrink: 0;
+        }
+
+        .final-scene.active .final-title {
+            transform: scale(1);
+        }
+
+        .final-subtitle {
+            font-size: 1.5rem;
+            color: var(--magi-blue);
+            margin-bottom: 30px;
+            flex-shrink: 0;
+        }
+
+        .final-doc {
+            width: 80%;
+            max-width: 1000px;
+            background-color: #fff;
+            color: #000;
+            padding: 50px;
+            font-family: 'Mincho', serif;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.5);
+            flex: 1;
+            overflow-y: auto;
+            border-left: 10px solid #800000;
+        }
+        
+        .final-doc h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2rem;
+        }
+
+        /* Controls */
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+        }
+
+        button {
+            background-color: transparent;
+            color: var(--magi-orange);
+            border: 1px solid var(--magi-orange);
+            padding: 10px 20px;
+            font-family: var(--font-main);
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            box-shadow: 0 0 5px inset var(--magi-orange);
+        }
+
+        button:hover {
+            background-color: var(--magi-orange);
+            color: #000;
+            box-shadow: 0 0 10px var(--magi-orange);
+        }
+
+        /* Hexagons for decoration */
+        .hex-bg {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            opacity: 0.05;
+            pointer-events: none;
+            background-image: url('data:image/svg+xml;utf8,<svg width="100" height="173.2" xmlns="http://www.w3.org/2000/svg"><path d="M50 0 L100 28.86 L100 86.6 L50 115.47 L0 86.6 L0 28.86 Z" fill="none" stroke="%23ff8c00" stroke-width="2"/></svg>');
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="hex-bg"></div>
+    <header>
+        <div class="sys-title">MAGI // KAKUKAKU CABINET LEGISLATIVE SYSTEM</div>
+        <div class="sys-status">SYSTEM ONLINE // AWAITING COMMAND</div>
+    </header>
+
+    <main>
+        <div class="log-panel">
+            <h2>LEGISLATIVE_LOG</h2>
+            <div class="log-container" id="logContainer">
+                <!-- Logs will be appended here -->
+            </div>
+        </div>
+
+        <div class="viewer-panel">
+            <div class="bill-display" id="billDisplay">
+                <div class="bill-header">
+                    <div class="bill-id" id="billId">TARGET: NULL</div>
+                    <div class="bill-status-badge" id="billStatus" style="color: gray; border-color: gray;">WAITING</div>
+                </div>
+                <div class="bill-content" id="billContent">
+                    AWAITING DATA...
+                </div>
+                <div class="bill-content-new" id="billContentNew">
+                </div>
+                <div class="stamp" id="stamp"></div>
+            </div>
+        </div>
+    </main>
+
+    <div class="final-scene" id="finalScene">
+        <div class="final-title">閣法第１号 成立</div>
+        <div class="final-subtitle">講義運営および試験・評価に関する法案</div>
+        <div class="final-doc" id="finalDoc">
+            <h1>閣法第１号</h1>
+            <p>ここに、かくかく内閣における一連の厳正なる審議を経て、全ての条文が確定したことを宣言する。</p>
+            <br>
+            <p style="font-weight:bold; border-bottom:2px solid #800000; padding-bottom:5px; margin-bottom:20px;">※以下、可決された条文群が適用される。</p>
+            <!-- 成立した条文がここに動的に追加されます -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="startBtn">START SIMULATION</button>
+    </div>
+
+    <script>
+        const events = [{"time": "2026-05-16 16:25:02", "user": "システム", "operation": "法案シート(BILL-001)の自動生成・変換に成功しました。", "bill_id": "BILL-001", "status": "PROCESSING"}, {"time": "2026-05-20 12:59:28", "user": "藤原", "operation": "BILL-001-035 を「修正」として審査。理由: 就職活動、体調不良等でテストを受けることができなかった生徒への救済措置として必要と考えた。", "bill_id": "BILL-001-035", "status": "MODIFIED"}, {"time": "2026-05-20 13:03:18", "user": "藤原", "operation": "BILL-001-027 を「採用」として審査。理由: 学生の過度な不安や心理的な負担を軽くするため。", "bill_id": "BILL-001-027", "status": "APPROVED"}, {"time": "2026-05-20 13:11:51", "user": "藤原", "operation": "BILL-001-037 を「不採用」として審査。理由: 授業の運営方法的に電気を消して行われることが多いため目が悪くなる可能性が高いから", "bill_id": "BILL-001-037", "status": "REJECTED"}, {"time": "2026-05-21 02:44:59", "user": "大橋", "operation": "BILL-001-028 を「修正」として審査。理由: 残りの講義数を踏まえると、計3回の定期試験を実施することは不可能なため、計2回に変更する。", "bill_id": "BILL-001-028", "status": "MODIFIED"}, {"time": "2026-05-26 13:46:31", "user": "後藤", "operation": "BILL-001-006（コード:b）へ調整合意案を提出。理由: 講義内での情報量は膨大なものであり、教員の裁量によって試験の難易度は変わるためレジュメ等の持ち込みは許可しても良いだろう。だが、スマホ等の電子機器は他人とのやり取りができてしまうため禁止とする。さらに手書きノートに関しても、他人の物をコピーして持ち込んだ場合や電子式機使用が発覚した場合は教員が試験の受験資格をはく奪する、減点措置を取る等の対応をするのであればカンニングを禁止するといった意見に対してもそれ相応の対処をするということで納得がいくのではないか。", "bill_id": "BILL-001-006", "status": "MODIFIED"}, {"time": "2026-05-26 23:56:43", "user": "藤原", "operation": "BILL-001-044 を「採用」として審査。理由: 教員の採点時間を短縮させることができる。\n自動採点が可能で、データ管理もしやすい。", "bill_id": "BILL-001-044", "status": "APPROVED"}, {"time": "2026-05-27 00:09:30", "user": "藤原", "operation": "BILL-001-043 を「修正」として審査。理由: 教員による成績評価基準の変更を防止し、公平性及び透明性を確保するため。", "bill_id": "BILL-001-043", "status": "MODIFIED"}, {"time": "2026-05-27 00:12:35", "user": "藤原", "operation": "BILL-001-042 を「修正」として審査。理由: 学生の主体的な授業の参加や意見交換を促進し、授業理解を深めるため。", "bill_id": "BILL-001-042", "status": "MODIFIED"}, {"time": "2026-05-27 00:14:55", "user": "藤原", "operation": "BILL-001-036 を「採用」として審査。理由: 講義内容の著作権保護及び学習環境の維持を図るため。", "bill_id": "BILL-001-036", "status": "APPROVED"}, {"time": "2026-05-27 00:16:54", "user": "藤原", "operation": "BILL-001-033 を「採用」として審査。理由: 円滑な講義運営及びほかの学生の学習環境を維持するため。", "bill_id": "BILL-001-033", "status": "APPROVED"}, {"time": "2026-05-27 00:19:51", "user": "藤原", "operation": "BILL-001-034 を「採用」として審査。理由: 単位認定の条件を明確にできるため", "bill_id": "BILL-001-034", "status": "APPROVED"}, {"time": "2026-05-27 00:20:07", "user": "藤原", "operation": "BILL-001-034 を「修正」として審査。理由: 単位認定の条件を明確にできるため", "bill_id": "BILL-001-034", "status": "MODIFIED"}, {"time": "2026-05-27 00:21:36", "user": "藤原", "operation": "BILL-001-032 を「修正」として審査。理由: 発言が苦手な生徒や体調が優れない生徒への配慮が必要だから", "bill_id": "BILL-001-032", "status": "MODIFIED"}, {"time": "2026-05-27 00:28:40", "user": "藤原", "operation": "BILL-001-041（コード:e）へ調整合意案を提出。理由: 学生には情報公開を、教員には評価権限を認めることで、公平性と安心感の両立を図る。", "bill_id": "BILL-001-041", "status": "MODIFIED"}, {"time": "2026-05-27 00:31:29", "user": "藤原", "operation": "BILL-001-003 を「採用」として審査。理由: 講義中は授業への参加と学習を優先すべき時間であり、就職活動のためのPC使用を認めると、授業への集中力の低下や学習環境の悪化につながるおそれがあるため", "bill_id": "BILL-001-003", "status": "APPROVED"}, {"time": "2026-05-27 00:31:43", "user": "藤原", "operation": "BILL-001-003 を「不採用」として審査。理由: 講義中は授業への参加と学習を優先すべき時間であり、就職活動のためのPC使用を認めると、授業への集中力の低下や学習環境の悪化につながるおそれがあるため", "bill_id": "BILL-001-003", "status": "REJECTED"}, {"time": "2026-05-29 01:15:16", "user": "大橋", "operation": "BILL-001-010 を「採用」として審査。理由: 生理現象なので仕方ないが、休憩時間に行くことが望ましい。", "bill_id": "BILL-001-010", "status": "APPROVED"}, {"time": "2026-05-29 01:17:11", "user": "大橋", "operation": "BILL-001-011 を「不採用」として審査。理由: クラス国会であるため。", "bill_id": "BILL-001-011", "status": "REJECTED"}, {"time": "2026-05-29 01:18:05", "user": "大橋", "operation": "BILL-001-012 を「採用」として審査。理由: 表現の自由の下、発言可能である。", "bill_id": "BILL-001-012", "status": "APPROVED"}, {"time": "2026-05-29 01:21:02", "user": "大橋", "operation": "BILL-001-013 を「修正」として審査。理由: 正当な理由がないと納得できないから。", "bill_id": "BILL-001-013", "status": "MODIFIED"}, {"time": "2026-05-29 01:23:47", "user": "大橋", "operation": "BILL-001-014（コード:c）へ調整合意案を提出。理由: 教員は、定期試験を行うことを決定している。したがってレポートは不必要である。", "bill_id": "BILL-001-014", "status": "MODIFIED"}, {"time": "2026-05-29 01:25:51", "user": "大橋", "operation": "BILL-001-016 を「不採用」として審査。理由: 教員が授業中に生徒の回答を閲覧する必要は無い。", "bill_id": "BILL-001-016", "status": "REJECTED"}, {"time": "2026-05-29 01:26:45", "user": "藤原", "operation": "BILL-001-017 を「不採用」として審査。理由: 指導の内容が明確でないため", "bill_id": "BILL-001-017", "status": "REJECTED"}, {"time": "2026-05-29 01:27:25", "user": "大橋", "operation": "BILL-001-031 を「採用」として審査。理由: 熱中症になったら困るから。", "bill_id": "BILL-001-031", "status": "APPROVED"}, {"time": "2026-05-29 01:32:03", "user": "大橋", "operation": "BILL-001-030 を「修正」として審査。理由: 授業の迷惑にならない食べ物だったらいいから", "bill_id": "BILL-001-030", "status": "MODIFIED"}, {"time": "2026-05-29 01:32:48", "user": "藤原", "operation": "BILL-001-018 を「不採用」として審査。理由: 大学生であるので物事の良しあしくらい自分で判断するべきであり、教員にその注意をする義務は必要ないと考えるため。", "bill_id": "BILL-001-018", "status": "REJECTED"}, {"time": "2026-05-29 01:35:28", "user": "藤原", "operation": "BILL-001-019 を「不採用」として審査。理由: 講義に関する質問や、その他の事情により教員に申し出をする場合が予想されるため", "bill_id": "BILL-001-019", "status": "REJECTED"}, {"time": "2026-05-29 01:36:29", "user": "大橋", "operation": "BILL-001-029 を「不採用」として審査。理由: 抗議するなら、最初から自分で総理大臣をするべきであるから。", "bill_id": "BILL-001-029", "status": "REJECTED"}, {"time": "2026-05-29 01:39:19", "user": "藤原", "operation": "BILL-001-025 を「修正」として審査。理由: 議論は学びを深めるためには議論が必要と考えるため。", "bill_id": "BILL-001-025", "status": "MODIFIED"}, {"time": "2026-05-29 01:39:54", "user": "藤原", "operation": "BILL-001-026 を「不採用」として審査。理由: 監視する必要性を感じない", "bill_id": "BILL-001-026", "status": "REJECTED"}, {"time": "2026-05-29 01:40:21", "user": "大橋", "operation": "BILL-001-020（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-020", "status": "MODIFIED"}, {"time": "2026-05-29 01:43:27", "user": "大橋", "operation": "BILL-001-021（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-021", "status": "MODIFIED"}, {"time": "2026-05-29 01:43:50", "user": "大橋", "operation": "BILL-001-022（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-022", "status": "MODIFIED"}, {"time": "2026-05-29 01:44:23", "user": "大橋", "operation": "BILL-001-023（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-023", "status": "MODIFIED"}, {"time": "2026-05-29 01:44:56", "user": "大橋", "operation": "BILL-001-024（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-024", "status": "MODIFIED"}, {"time": "2026-05-29 01:45:56", "user": "大橋", "operation": "BILL-001-024（コード:d）へ調整合意案を提出。理由: 生徒は教員の私情に左右されることなく、公平な評価を受けるべきだから。", "bill_id": "BILL-001-024", "status": "MODIFIED"}, {"time": "2026-05-29 01:46:22", "user": "藤原", "operation": "BILL-001-001（コード:a）へ調整合意案を提出。理由: 自分で考える力・文章力を育てやすい", "bill_id": "BILL-001-001", "status": "MODIFIED"}, {"time": "2026-05-29 01:48:49", "user": "藤原", "operation": "BILL-001-002（コード:a）へ調整合意案を提出。理由: アイデア整理や言語化の整理に使う分には認められる\n", "bill_id": "BILL-001-002", "status": "MODIFIED"}, {"time": "2026-05-29 01:48:58", "user": "大橋", "operation": "BILL-001-007（コード:b）へ調整合意案を提出。理由: 学生たちで話合って試験を受けることは、カンニングすることと同じであるため。", "bill_id": "BILL-001-007", "status": "MODIFIED"}, {"time": "2026-05-29 01:52:16", "user": "大橋", "operation": "BILL-001-008（コード:b）へ調整合意案を提出。理由: 講義に関係のないものをスマートフォンで閲覧することは禁止である。ただし、responや授業中に気になったことをスマートフォンで調べることは可能である。", "bill_id": "BILL-001-008", "status": "MODIFIED"}, {"time": "2026-05-29 01:52:48", "user": "大橋", "operation": "BILL-001-009（コード:b）へ調整合意案を提出。理由: 講義に関係のないものをスマートフォンで閲覧することは禁止である。ただし、responや授業中に気になったことをスマートフォンで調べることは可能である。", "bill_id": "BILL-001-009", "status": "MODIFIED"}, {"time": "2026-05-29 01:55:49", "user": "大橋", "operation": "BILL-001-015（コード:c）へ調整合意案を提出。理由: この講義に関する課題を授業中に提出することは適当であるため。", "bill_id": "BILL-001-015", "status": "MODIFIED"}, {"time": "2026-05-29 01:56:28", "user": "大橋", "operation": "BILL-001-015（コード:c）へ調整合意案を提出。理由: この講義に関する課題を授業中に提出することは適当であるため。", "bill_id": "BILL-001-015", "status": "MODIFIED"}, {"time": "2026-05-29 01:59:45", "user": "後藤", "operation": "BILL-001-038（コード:e）へ調整合意案を提出。理由: 評価基準や出題範囲を明確に示すことで、学生の不公平感を減らしながら、教員側も理解度や応用力を適切に評価できるようになる。", "bill_id": "BILL-001-038", "status": "MODIFIED"}, {"time": "2026-05-29 02:01:37", "user": "大橋", "operation": "BILL-001-039（コード:e）へ調整合意案を提出。理由: 学生が質問すること自体は可能である。ただし、教員が具体的に回答する義務があるとは限らない。", "bill_id": "BILL-001-039", "status": "MODIFIED"}, {"time": "2026-05-29 02:02:24", "user": "大橋", "operation": "BILL-001-039（コード:e）へ調整合意案を提出。理由: 学生が質問すること自体は可能である。ただし、教員が具体的に回答する義務があるとは限らない。", "bill_id": "BILL-001-039", "status": "MODIFIED"}, {"time": "2026-05-29 02:02:28", "user": "後藤", "operation": "BILL-001-039（コード:e）へ調整合意案を提出。理由: 学生は学習計画を立てやすくなり、教員側も試験の公平性や理解度の確認を維持しやすくなる。", "bill_id": "BILL-001-039", "status": "MODIFIED"}, {"time": "2026-05-29 02:04:19", "user": "大橋", "operation": "BILL-001-040（コード:e）へ調整合意案を提出。理由: 試験内容や難易度は教員が決定する。", "bill_id": "BILL-001-040", "status": "MODIFIED"}, {"time": "2026-05-29 02:05:17", "user": "大橋", "operation": "BILL-001-040（コード:e）へ調整合意案を提出。理由: 生徒全員の評価に対する公平性を保つため。", "bill_id": "BILL-001-040", "status": "MODIFIED"}, {"time": "2026-05-29 02:11:26", "user": "藤原", "operation": "BILL-001-030 を「修正」として審査。理由: 授業の迷惑にならない食べ物だったらいいから", "bill_id": "BILL-001-030", "status": "MODIFIED"}];
+        const billsData = {"BILL-001-001": {"text": "教員は、課題において、AIの使用を禁止することができる。", "mod_text": "教員は、課題において、AIの使用を禁止することができる。\nただし、課題の目的によってAI使用可否を分ける"}, "BILL-001-002": {"text": "学生は、講義中に、AIを使用することができる。", "mod_text": "学生は、講義中に、AIを使用することができる。ただし、AIは補助目的のみ認める。"}, "BILL-001-003": {"text": "学生は、講義中に、就職活動の一環としてPCを使用することができる。", "mod_text": ""}, "BILL-001-004": {"text": "学生は、定期試験中、カンニングをすることができない。", "mod_text": ""}, "BILL-001-005": {"text": "学生は、試験中に、他の生徒の回答を閲覧することができない。", "mod_text": ""}, "BILL-001-006": {"text": "学生は、試験中に、ノートや資料などを持ち込み、自由に閲覧することができる。", "mod_text": "学生は、試験中にmanabaに公開されているレジュメや手書きのノートを持ち込むことが可能である。ただし、ノートに関しては他人の物をコピーして持ち込むことは禁止とする。机の上にはスマホ等の電子機器を出すことは禁止。もしこれらが発覚した場合は教員が減点等の措置を取ることができる。"}, "BILL-001-007": {"text": "学生は、定期試験を、学生達で話し合って受けることができる。", "mod_text": "学生は、定期試験を、一人で受ける。"}, "BILL-001-008": {"text": "教員は、講義中に、スマートフォンの閲覧を禁止することができる。", "mod_text": "教員は、講義中に、講義に関係のないスマートフォンの閲覧を禁止することができる。\n学生はresponや授業中に気になったことをスマートフォンで調べることは可能である。"}, "BILL-001-009": {"text": "学生は、試験中に、スマートフォンを閲覧・使うことができる。", "mod_text": "学生は、試験中に、スマートフォンを閲覧・使うことができる。"}, "BILL-001-010": {"text": "学生は、講義中に、トイレのため一時的に途中退席をすることができる。", "mod_text": ""}, "BILL-001-011": {"text": "教員は、講義中、ルールを自由に決めることができる。", "mod_text": ""}, "BILL-001-012": {"text": "学生は、講義中に、自分の意見を表明することができる。", "mod_text": ""}, "BILL-001-013": {"text": "学生は、学校に対し、不当な評定への異議申し立てをすることができる。", "mod_text": "異議申し立てをすることができる。ただし、教員はその評定に対する正当な理由を述べる必要がある。"}, "BILL-001-014": {"text": "教員は、成績をつける際、レポートの提出を求めることができる。", "mod_text": "教員は、レポートを行わない。"}, "BILL-001-015": {"text": "学生は、講義中（授業中）に、課題を提出することができる。", "mod_text": "学生は、講義中（授業中）に、課題を提出することができる。\nただしこの講義に関する課題に限る。"}, "BILL-001-016": {"text": "教員は、授業中に、生徒の回答を閲覧することができる。", "mod_text": ""}, "BILL-001-017": {"text": "教員は、講義中、生徒を指導することができる。", "mod_text": ""}, "BILL-001-018": {"text": "教員は、講義中に、学則違反を注意することができる。", "mod_text": ""}, "BILL-001-019": {"text": "教員は、講義中以外に、学生を無視することができる。", "mod_text": ""}, "BILL-001-020": {"text": "教員は、成績評価の際に、学生に対する私的な好き嫌いを評価に反映させることができない。", "mod_text": "教員は、成績評価の際に、学生に対する私的な好き嫌いを評価に反映させることができない。"}, "BILL-001-021": {"text": "学生は、皆、平等な環境においてテストを受けることができる。", "mod_text": "学生は、皆、平等な環境においてテストを受けることができる。"}, "BILL-001-022": {"text": "教員は、生徒の好き嫌いで、成績をひひきすることができない。", "mod_text": "教員は、生徒の好き嫌いで、成績をひひきすることができない。"}, "BILL-001-023": {"text": "教員は、成績をつける際、生徒の評価を全員同じ基準のもと評価することができる。", "mod_text": "教員は、成績をつける際、生徒の評価を全員同じ基準のもと評価することができる。"}, "BILL-001-024": {"text": "学生は、講義の成績を正当かつ平等に評価してもらうことができる。", "mod_text": "学生は、講義の成績を正当かつ平等に評価してもらうことができる。"}, "BILL-001-025": {"text": "学生は、講義中の私語を許可することができる。", "mod_text": "学生は、講義中の私語を許可することができる。ただし、授業運営に支障のない範囲で。"}, "BILL-001-026": {"text": "教員は、試験中に、学生を監視（見回る）ことができる。", "mod_text": ""}, "BILL-001-027": {"text": "教員は、事前告知なしに、テストを行うことができない。", "mod_text": ""}, "BILL-001-028": {"text": "学生は、計3回、定期試験を受験することができる. ", "mod_text": "学生は、計2回、定期試験を受験することができる"}, "BILL-001-029": {"text": "学生は、いつどのタイミングでも必要に応じ、今回作成した条文において不満や不具合が発生した場合、皆で再考案することができる。", "mod_text": "抗議する者がいた場合、その者を次期総理大臣とする。"}, "BILL-001-030": {"text": "学生は、講義中に、食事（音のうるさくないもの・匂いの強くないもの）をすることができる。", "mod_text": "お腹が空いてどうしようもない時・食事をとる時間が無かった時に限る。\n食べれるものとして、おにぎり・飴・チョコ・ラムネが挙げられる。\nお弁当やカップラーメン等は無し。"}, "BILL-001-031": {"text": "学生は、講義中に、飲料補給を適宜（水分を補給）することができる。", "mod_text": ""}, "BILL-001-032": {"text": "教員は、講義中に、生徒を指名して意見を聞くことができる。", "mod_text": "教員は、講義中に、生徒の状況に配慮しながら指名して意見を聞くことができる"}, "BILL-001-033": {"text": "学生は、講義中、大声を出したい衝動を発散することができない。", "mod_text": ""}, "BILL-001-034": {"text": "教員は、学生に、自由に単位を与えることができる. ", "mod_text": "教員は、所定の成績評価基準を満たした学生に対してのみ単位を与えることができる"}, "BILL-001-035": {"text": "学生は、正当な理由がある場合、追試験を受けることができる。", "mod_text": "学生は、正当な理由がある場合、追試験を受けることができる。\nただし、その時点での出席が３分の２であること"}, "BILL-001-036": {"text": "学生は、通常、講義の動画をインターネットにアップロードすることができない。", "mod_text": ""}, "BILL-001-037": {"text": "学生は、講義中に、本を読むことができる。", "mod_text": ""}, "BILL-001-038": {"text": "教員は、試験問題作成中に、試験内容を極めて難解な内容にすることができない。", "mod_text": "教員は、試験問題作成中に、基礎問題と応用問題をバランスよく出題し、授業範囲を超える極端な難問のみ制限する。"}, "BILL-001-039": {"text": "学生は、定期試験までの間、試験内容の難易度を聞くことができる。", "mod_text": "学生は、定期試験までの間、試験内容の難易度を聞くことができる。\n教員は試験の具体的な内容までは公開しないが、「基礎中心」「応用問題を含む」など、大まかな難易度や出題傾向のみ学生に伝えることを求める。"}, "BILL-001-040": {"text": "学生は、定期試験の筆記内容の難易度を、学生側で調整・選択することができる。", "mod_text": "試験内容や難易度は教員が決定する。"}, "BILL-001-041": {"text": "教員は、レポートの評価基準を優しくすることができる。", "mod_text": "教員は、授業内容に基づいた適切な難易度の試験を作成しなければならない。学生は試験範囲およびおおよその難易度について説明を受けることができる。"}, "BILL-001-042": {"text": "教員は、授業中、発言を許可することができる。", "mod_text": "教員は、授業に円滑な進行に支障がない範囲での発言を許可することができる。"}, "BILL-001-043": {"text": "教員は、講義開始後に、成績評価基準を変更することができない。", "mod_text": "教員は、かくかく政権によって定められた成績評価基準に基づき成績を評価する。"}, "BILL-001-044": {"text": "教員は、テスト制作において、テストを選択問題にすることができる。", "mod_text": ""}};
+
+        const logContainer = document.getElementById('logContainer');
+        const billDisplay = document.getElementById('billDisplay');
+        const billIdEl = document.getElementById('billId');
+        const billStatusEl = document.getElementById('billStatus');
+        const billContentEl = document.getElementById('billContent');
+        const billContentNewEl = document.getElementById('billContentNew');
+        const stampEl = document.getElementById('stamp');
+        const startBtn = document.getElementById('startBtn');
+        const finalScene = document.getElementById('finalScene');
+        const finalDoc = document.getElementById('finalDoc');
+
+        let currentIndex = 0;
+        let isRunning = false;
+        let timer = null;
+        const PLAY_SPEED = 1200; // ms per event
+
+        function updateStatusBadge(status) {
+            billStatusEl.textContent = status;
+            switch(status) {
+                case 'APPROVED':
+                    billStatusEl.style.color = 'var(--magi-blue)';
+                    billStatusEl.style.borderColor = 'var(--magi-blue)';
+                    break;
+                case 'REJECTED':
+                    billStatusEl.style.color = 'var(--magi-red)';
+                    billStatusEl.style.borderColor = 'var(--magi-red)';
+                    break;
+                case 'MODIFIED':
+                    billStatusEl.style.color = 'var(--magi-orange)';
+                    billStatusEl.style.borderColor = 'var(--magi-orange)';
+                    break;
+                default:
+                    billStatusEl.style.color = 'var(--magi-green)';
+                    billStatusEl.style.borderColor = 'var(--magi-green)';
+            }
+        }
+
+        function showStamp(status) {
+            stampEl.textContent = status;
+            stampEl.className = 'stamp'; // reset
+            void stampEl.offsetWidth; // trigger reflow
+            stampEl.classList.add(`show-${status}`);
+        }
+
+        function processNextEvent() {
+            if (currentIndex >= events.length) {
+                clearInterval(timer);
+                setTimeout(showFinalScene, 1500);
+                return;
+            }
+
+            const ev = events[currentIndex];
+
+            // 1. Add Log Entry
+            const logEl = document.createElement('div');
+            logEl.className = 'log-entry active';
+            logEl.innerHTML = `
+                <span class="log-time">[${ev.time.substring(5, 16)}]</span>
+                <span class="log-user">&lt;${ev.user}&gt;</span>
+                <span class="log-text">${ev.operation}</span>
+            `;
+            
+            // Remove active from previous
+            const prevLogs = logContainer.querySelectorAll('.active');
+            prevLogs.forEach(el => el.classList.remove('active'));
+            
+            logContainer.appendChild(logEl);
+            
+            // Scroll to bottom
+            logContainer.scrollTop = logContainer.scrollHeight;
+
+            // Trigger animation
+            setTimeout(() => logEl.classList.add('visible'), 50);
+
+            // 2. Update Bill Viewer
+            if (ev.bill_id) {
+                const bData = billsData[ev.bill_id];
+                
+                billDisplay.classList.remove('active');
+                
+                setTimeout(() => {
+                    billIdEl.textContent = `TARGET: ${ev.bill_id}`;
+                    updateStatusBadge(ev.status);
+                    
+                    if (bData) {
+                        billContentEl.textContent = bData.text;
+                        billContentEl.className = 'bill-content';
+                        billContentNewEl.style.display = 'none';
+                        billContentNewEl.textContent = '';
+                        
+                        if (ev.status === 'MODIFIED' && bData.mod_text && bData.mod_text !== 'nan') {
+                            billContentEl.classList.add('modified');
+                            billContentNewEl.textContent = bData.mod_text;
+                            billContentNewEl.style.display = 'block';
+                        }
+                    } else {
+                        billContentEl.textContent = "GENERAL OPERATION / NO SPECIFIC TEXT";
+                        billContentEl.className = 'bill-content';
+                        billContentNewEl.style.display = 'none';
+                    }
+
+                    billDisplay.classList.add('active');
+
+                    // Show stamp if there is a definitive status action
+                    if (['APPROVED', 'REJECTED', 'MODIFIED'].includes(ev.status)) {
+                        setTimeout(() => showStamp(ev.status), 300);
+                    }
+
+                }, 200);
+            }
+
+            currentIndex++;
+        }
+
+        function showFinalScene() {
+            // 計算: 各条文の最終ステータスをトラッキング
+            const finalStatusMap = {};
+            events.forEach(ev => {
+                if (ev.bill_id && ev.bill_id !== 'BILL-001') {
+                    if (['APPROVED', 'REJECTED', 'MODIFIED'].includes(ev.status)) {
+                        finalStatusMap[ev.bill_id] = ev.status;
+                    }
+                }
+            });
+
+            // 最終条文一覧のコンテナを作成
+            const listContainer = document.createElement('div');
+            
+            Object.keys(finalStatusMap).sort().forEach(bid => {
+                const status = finalStatusMap[bid];
+                // 不採用(REJECTED)以外をリストアップ
+                if (status === 'APPROVED' || status === 'MODIFIED') {
+                    const bData = billsData[bid];
+                    if (bData) {
+                        const isModified = (status === 'MODIFIED' && bData.mod_text && bData.mod_text !== 'nan');
+                        const text = isModified ? bData.mod_text : bData.text;
+                        
+                        const item = document.createElement('div');
+                        item.style.marginBottom = '20px';
+                        item.style.padding = '15px';
+                        item.style.backgroundColor = '#f9f9f9';
+                        item.style.borderLeft = '5px solid #800000';
+                        item.style.borderRadius = '3px';
+
+                        const header = document.createElement('div');
+                        header.style.fontWeight = 'bold';
+                        header.style.color = '#800000';
+                        header.style.marginBottom = '8px';
+                        header.style.fontSize = '1.1rem';
+                        header.textContent = bid + (isModified ? ' 【修正可決】' : ' 【可決】');
+
+                        const content = document.createElement('div');
+                        content.textContent = text;
+                        content.style.whiteSpace = 'pre-wrap';
+                        content.style.lineHeight = '1.5';
+                        content.style.fontSize = '1.05rem';
+
+                        item.appendChild(header);
+                        item.appendChild(content);
+                        listContainer.appendChild(item);
+                    }
+                }
+            });
+
+            if (listContainer.childNodes.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.textContent = '※可決された条文はありません。';
+                listContainer.appendChild(emptyMsg);
+            }
+
+            finalDoc.appendChild(listContainer);
+
+            finalScene.classList.add('active');
+            document.querySelector('.sys-status').textContent = "SYSTEM HALTED // COMPLETED";
+        }
+
+        startBtn.addEventListener('click', () => {
+            if (!isRunning) {
+                isRunning = true;
+                startBtn.style.display = 'none';
+                document.querySelector('.sys-status').textContent = "PROCESSING LOGS...";
+                timer = setInterval(processNextEvent, PLAY_SPEED);
+            }
+        });
+    </script>
+</body>
+</html>
